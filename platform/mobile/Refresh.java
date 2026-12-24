@@ -31,7 +31,7 @@ public final class Refresh implements SurfaceHolder.Callback {
             try {
                 INSTANCE.apply(activity, fps);
             } catch (RuntimeException e) {
-                Log.w("AimBridge", "Display preference unavailable", e);
+                Log.w("AimVector", "Display preference unavailable", e);
             }
         });
     }
@@ -106,7 +106,7 @@ public final class Refresh implements SurfaceHolder.Callback {
                 surface.setFrameRate(requested, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
             }
         } catch (RuntimeException e) {
-            Log.w("AimBridge", "Frame rate hint unavailable", e);
+            Log.w("AimVector", "Frame rate hint unavailable", e);
         }
     }
 

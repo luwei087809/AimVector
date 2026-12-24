@@ -348,5 +348,5 @@ func run():
 	await extra_tests()
 	await high_refresh_tests()
 	DirAccess.remove_absolute(temp)
-	print("AimBridge: %d checks, %d failures" % [checks,failures])
+	print("AimVector: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)

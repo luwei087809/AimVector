@@ -18,10 +18,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
       - name: 安装 Android 工具
         run: |
-          sdkmanager "platform-tools" "build-tools;36.0.0" "platforms;android-36"
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          test -x "$ANDROID_HOME/platform-tools/adb"
           echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
       - name: 安装 Godot 及 Android 模板
         run: |
@@ -37,13 +38,21 @@ jobs:
           templates="$HOME/.local/share/godot/export_templates/4.7.2.stable"
           mkdir -p "$templates"
           unzip -qj templates.tpz 'templates/android*.apk' -d "$templates"
+      - name: 配置 Godot Android 导出环境
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.config/godot/editor_settings-4.7.tres"
+          keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/aimvector-debug.keystore" -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/aimvector-debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
       - name: 导入和测试
         run: bash tools/test.sh
       - name: 导出和校验
         run: bash tools/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: AimBridge-0.2.0-alpha-arm64-debug
+          name: AimVector-0.2.1-alpha-arm64-debug
           path: build/*.apk
           if-no-files-found: error
           retention-days: 7

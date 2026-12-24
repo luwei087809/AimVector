@@ -18,7 +18,7 @@ for renderer in "${renderers[@]}"; do
     if [[ $renderer == Compatibility ]]; then
         sed -i 's/^renderer\/rendering_method\(\.mobile\)\?="mobile"/renderer\/rendering_method\1="gl_compatibility"/; s/"Mobile"/"GL Compatibility"/' "$stage/project.godot"
     fi
-    apk="$root/build/AimBridge-$renderer-debug.apk"
+    apk="$root/build/AimVector-$renderer-debug.apk"
     "$engine" --headless --path "$stage" --editor --import
     "$engine" --headless --path "$stage" --export-debug "Android $renderer" "$apk"
     test -s "$apk"

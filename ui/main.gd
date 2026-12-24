@@ -635,7 +635,7 @@ func request_file(kind: String):
 	cancel_touches()
 	transfer = kind
 	var mode := DisplayServer.FILE_DIALOG_MODE_OPEN_FILE if kind=="import" else DisplayServer.FILE_DIALOG_MODE_SAVE_FILE
-	var name := "AimBridge.csv" if kind=="csv" else "AimBridge.json"
+	var name := "AimVector.csv" if kind=="csv" else "AimVector.json"
 	var filter := "*.csv;CSV;text/csv" if kind=="csv" else "*.json;JSON;application/json"
 	var error := DisplayServer.file_dialog_show("选择文件","","" if kind=="import" else name,false,mode,PackedStringArray([filter]),file_chosen)
 	if error!=OK:

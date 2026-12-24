@@ -1,4 +1,8 @@
-# AimBridge v0.2.0-alpha 交接
+# AimVector v0.2.1-alpha 交接
+
+本次仅更名并调整构建配置。包名、旧配置位置、JSON 格式和训练逻辑保持不变；历史交接记录如下。
+
+## 历史版本 AimBridge v0.2.0-alpha 交接
 
 基线为 5734585。继续使用 Godot 4.7.2、Android 包名 org.aimbridge.trainer、ARM64 与原工作区调试签名，versionCode 6。未对外发布。
 
