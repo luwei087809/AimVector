@@ -2,8 +2,12 @@
 # Build against public SDK 36. The stock template stays untouched.
 set -euo pipefail
 dir="$1"
+mode="${2:-debug}"
+case "$mode" in debug|release) ;; *) echo "Unsupported template type" >&2; exit 2 ;; esac
 sdk="${ANDROID_HOME:?Set ANDROID_HOME}/platforms/android-36/android.jar"
-stock="${GODOT_ANDROID_TEMPLATE:-${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.7.2.stable/android_debug.apk}"
+stock="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.7.2.stable/android_${mode}.apk"
+if [[ $mode == debug ]]; then stock="${GODOT_ANDROID_TEMPLATE:-$stock}"; fi
+
 mkdir -p "$dir"/{classes,test,dex}
 compiler=(java -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -Xlint:-options)
 "${compiler[@]}" -cp "$sdk" -d "$dir/classes" platform/mobile/Refresh.java

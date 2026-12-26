@@ -1,0 +1,67 @@
+name: Android Release Candidate
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  arm64:
+    if: github.ref == 'refs/heads/main'
+    environment: android-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: 安装 Android 工具
+        run: |
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
+      - name: 安装 Godot 及 Android 模板
+        run: |
+          cd "$RUNNER_TEMP"
+          base=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
+          curl -fLSs --retry 3 "$base/Godot_v4.7.2-stable_linux.x86_64.zip" -o engine.zip
+          curl -fLSs --retry 3 "$base/Godot_v4.7.2-stable_export_templates.tpz" -o templates.tpz
+          echo "9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65  engine.zip" | sha512sum -c -
+          echo "ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079  templates.tpz" | sha512sum -c -
+          unzip -q engine.zip
+          install -m 755 Godot_v4.7.2-stable_linux.x86_64 "$RUNNER_TEMP/godot"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          templates="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          mkdir -p "$templates"
+          unzip -qj templates.tpz 'templates/android*.apk' -d "$templates"
+      - name: 配置 Godot Android 导出环境
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > "$HOME/.config/godot/editor_settings-4.7.tres"
+      - name: 导入和测试
+        run: bash tools/test.sh
+      - name: 导出固定签名候选包（未配置密钥时直接失败）
+        env:
+          ANDROID_RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_RELEASE_KEYSTORE_USER }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          AIMVECTOR_CERT_SHA256: ${{ vars.AIMVECTOR_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${ANDROID_RELEASE_KEYSTORE_B64:?Release keystore not configured}"
+          k=$(mktemp "$RUNNER_TEMP/aimvector-signing.XXXXXXXX")
+          trap 'rm -f -- "$k"' EXIT
+          printf '%s' "$ANDROID_RELEASE_KEYSTORE_B64" | base64 --decode > "$k"
+          unset ANDROID_RELEASE_KEYSTORE_B64
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$k"
+          AIMVECTOR_BUILD_TYPE=release bash tools/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AimVector-arm64-release-candidate
+          path: build/*-release.apk
+          if-no-files-found: error
+          retention-days: 7

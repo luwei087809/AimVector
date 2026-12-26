@@ -50,9 +50,25 @@ jobs:
         run: bash tools/test.sh
       - name: 导出和校验
         run: bash tools/build.sh
+      - name: 发行签名流程自检（一次性测试密钥，不发布）
+        run: |
+          set -euo pipefail
+          umask 077
+          d=$(mktemp -d "$RUNNER_TEMP/aimvector-release-smoke.XXXXXXXX")
+          trap 'rm -rf -- "$d"; rm -f -- build/AimVector-*-release.apk' EXIT
+          k="$d/smoke.p12"
+          keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$k" -storepass smoketest -keypass smoketest -alias smoke -dname "CN=AimVector CI Smoke Test" -keyalg RSA -keysize 2048 -validity 1
+          cert=$(keytool -exportcert -keystore "$k" -storepass smoketest -alias smoke | sha256sum | cut -d' ' -f1)
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$k"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER=smoke
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=smoketest
+          export AIMVECTOR_CERT_SHA256="$cert"
+          AIMVECTOR_BUILD_TYPE=release bash tools/build.sh
+          test -s build/AimVector-Mobile-release.apk
+          test -s build/AimVector-Compatibility-release.apk
       - uses: actions/upload-artifact@v4
         with:
           name: AimVector-0.2.1-alpha-arm64-debug
-          path: build/*.apk
+          path: build/*-debug.apk
           if-no-files-found: error
           retention-days: 7
