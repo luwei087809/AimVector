@@ -8,7 +8,7 @@
 
 ## 安装与开始
 
-Android ARM64 调试包沿用包名 `org.aimbridge.trainer`，新版 versionCode 为 7。优先使用 Mobile（Vulkan），遇到图形兼容问题可尝试 Compatibility（OpenGL ES）。只有签名相同的安装包才能覆盖旧版；不同开发机或 CI 的调试证书可能不同。不要为了更新直接卸载旧版，先导出配置并确认签名。
+Android ARM64 调试包沿用包名 `org.aimbridge.trainer`，新版 versionCode 为 7。优先使用 Mobile（Vulkan），遇到图形兼容问题可尝试 Compatibility（OpenGL ES）。只有签名相同的安装包才能覆盖旧版；不同开发机或 CI 的调试证书可能不同。不要为了更新直接卸载旧版。导出的配置 JSON 不包含历史成绩、最佳记录及预设，不能当作完整备份。确认签名后再更新。
 
 - 首页「立即训练」使用当前设置。「继续上次」从最近一局的开局配置重新开始，加载完整设置会替换当前设置。更早的旧成绩没有配置快照时只恢复可用字段。
 - 「选择模式」可调球径、时长和难度。可选 30 秒、60 秒、不限时和 3 秒倒计时。限时结束自动保存，不限时暂停后结算。提前结束的限时训练仅显示本局结果。
@@ -84,6 +84,7 @@ bash tools/build.sh
 ```
 
 - [构建依赖、安装及 GitHub Actions](docs/BUILD.md)
+- [Android 固定签名发行候选流程](docs/ANDROID_SIGNING.md) · [真机升级及性能验收](docs/ANDROID_ACCEPTANCE.md)
 - [实验参数、坐标与统计算法](docs/ALGORITHM.md)
 - [测试结果和一加 Ace 6 真机验收步骤](docs/TESTS.md)
 - [已知问题](docs/KNOWN_ISSUES.md) · [更新日志](CHANGELOG.md)
