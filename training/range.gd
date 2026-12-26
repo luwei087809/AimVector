@@ -600,4 +600,5 @@ func stats() -> Dictionary:
 	if p.mode==7:
 		row.flash_stats = lane.score.snapshot()
 		row.score = row.flash_stats.success
+		row.flash_config = lane.tuning.signature(lane.packs.active)
 	return row

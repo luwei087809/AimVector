@@ -49,8 +49,8 @@ adb install -r build/AimVector-Mobile-debug.apk
 adb install -r build/AimVector-Compatibility-debug.apk
 ```
 
-也可直接在设备文件管理器中打开可信 APK。应用包名 `org.aimbridge.trainer`，版本 0.2.1-alpha，版本号 7，最低 API 24，目标 API 36。不同电脑或不同 CI 构建通常使用不同调试密钥，无法直接覆盖安装。卸载会清除本地配置和成绩，操作前请先核对需要保留的内容。
+也可直接在设备文件管理器中打开可信 APK。应用包名 `org.aimbridge.trainer`，版本 0.2.2-alpha，版本号 8，最低 API 24，目标 API 36。不同电脑或不同 CI 构建通常使用不同调试密钥，无法直接覆盖安装。卸载会清除本地配置和成绩，操作前请先核对需要保留的内容。
 
 ## 自动化
 
-`.github/workflows/android.yml` 面向 Ubuntu 24.04，支持手动触发、main 推送和拉取请求。工作流校验编辑器与模板 SHA-512，运行相同的测试和构建脚本，仅上传两个调试 APK 作为保留七天的工作流产物。CI 使用临时调试密钥，产物仅用于测试，不能保证覆盖原签名的安装包。没有发布 Release、部署仓库或上传私钥的步骤。首次下载开发工具需要联网，运行应用全程离线。
+`.github/workflows/android.yml` 面向 Ubuntu 24.04，支持手动触发、main 推送和拉取请求。工作流校验编辑器与模板 SHA-512，运行相同的测试和构建脚本，仅上传两个调试 APK 作为保留七天的工作流产物。没有发布 Release、部署仓库或上传私钥的步骤。首次下载开发工具需要联网，运行应用全程离线。

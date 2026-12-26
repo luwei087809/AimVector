@@ -68,7 +68,7 @@ jobs:
           test -s build/AimVector-Compatibility-release.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: AimVector-0.2.1-alpha-arm64-debug
+          name: AimVector-0.2.2-alpha-arm64-debug
           path: build/*-debug.apk
           if-no-files-found: error
           retention-days: 7

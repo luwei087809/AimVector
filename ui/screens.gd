@@ -53,7 +53,7 @@ func home():
 	txt(102,48,"AimVector",31,FG,true)
 	txt(290,50,"触控训练中心",17,DIM)
 	draw_circle(Vector2(area.x-360,50),5,BLUE)
-	txt(area.x-345,49,"离线    /    v0.2.0",16,DIM)
+	txt(area.x-345,49,"离线    /    v0.2.1",16,DIM)
 	btn("settings",Rect2(area.x-175,22,135,54),"设置")
 	var w := area.x-480
 	var hero := Rect2(40,101,w,386)
@@ -290,7 +290,7 @@ func settings():
 			txt(85,453,"轨迹采样",20,FG,true)
 			choice("sample",["关闭","15 Hz","30 Hz","60 Hz"],int(p.sample),328,425,area.x-434)
 			txt(85,552,"轨迹采样从下局生效。退出本次结算页前可查看回放。",18,DIM)
-	txt(44,656,"AimVector   v0.2.1-alpha",17,DIM)
+	txt(44,656,"AimVector   v0.2.2-alpha",17,DIM)
 	btn("restore",Rect2(area.x-252,630,212,56),"恢复本页默认值")
 
 func grid_settings():

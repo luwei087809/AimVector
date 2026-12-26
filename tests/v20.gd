@@ -132,13 +132,16 @@ func interactions():
 	f.launch(0,a.camera,R.WAVE,0)
 	a.aim(Vector2(750,0))
 	a.tick(f.fuse+0.1)
-	check(f.result==R.AVOID,"lateral wave")
+	check(f.result==(R.FULL if R.wave_hits(f.wave_offset,f.tuning.global.wave_half) else R.AVOID),"turning does not decide wave")
 	app.p.flash_mode = 3
 	app.start_round()
 	for i in 3:
 		a.tick(f.next-a.elapsed+0.01)
 		a.tick(f.fuse)
-		near(f.next-f.score.resolved,app.p.flash_gap if i==2 else R.CHAIN_GAP,"chain spacing")
+		var want: float = app.p.flash_gap if i==2 else R.CHAIN_GAP
+		if f.kind==R.EYE and f.eye_live:
+			want = maxf(want,f.tuning.global.eye_life+R.CHAIN_GAP)
+		near(f.next-f.score.resolved,want,"chain spacing")
 	var nodes: int = f.art.get_child_count()
 	for i in 180:
 		f.launch(a.elapsed,a.camera,i%9,i%4)

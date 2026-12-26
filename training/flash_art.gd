@@ -114,22 +114,296 @@ func build_walls():
 			quad(Vector3(x,-1.30,-5.528),Vector3(x+0.1,-1.30,-5.528),Vector3(x+0.24,-1.57,-5.528),Vector3(x+0.14,-1.57,-5.528),Color("eda369"))
 	finish(self,true)
 
+# KITE is authored facing local +Z. Distances are world units, not pixels:
+# wingspan ~0.77 m seen at z=-3.15 / horizontal FOV 96 degrees is ~11%.
+const KITE_HISTORY_STEP := 0.023
+const KITE_TRAIL_COUNT := 6
+var kite_wrists: Array[Node3D] = []
+var kite_stream: Array[MeshInstance3D] = []
+var kite_history := PackedVector3Array()
+var kite_last_age := -1.0
+var kite_prev_pos := Vector3.ZERO
+var kite_next_stamp := 0.0
+var kite_history_used := 0
+var kite_flare := Node3D.new()
+var kite_shatter: MeshInstance3D
+var kite_lances: MeshInstance3D
+var kite_fronds: MeshInstance3D
+var kite_ember_core: MeshInstance3D
+var kite_pink_core: MeshInstance3D
+var kite_fx_mat: StandardMaterial3D
+var kite_fx_cap := -1.0
+const KITE_GLOW_SHADER = preload("res://training/kite_glow.gdshader")
+var kite_flight_glow: MeshInstance3D
+var kite_core_glow: MeshInstance3D
+var kite_glow_mat: ShaderMaterial
+var kite_ray_mat: StandardMaterial3D
+
+func kite_glow(parent: Node3D, diameter: float, ink: Color) -> MeshInstance3D:
+	var quad_mesh := QuadMesh.new()
+	quad_mesh.size=Vector2.ONE*diameter
+	var mat := ShaderMaterial.new()
+	mat.shader=KITE_GLOW_SHADER
+	mat.set_shader_parameter("ink",ink)
+	mat.render_priority=-1
+	var result := MeshInstance3D.new()
+	result.mesh=quad_mesh
+	result.material_override=mat
+	result.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(result)
+	return result
+
+func kite_tone_vertex(p: Vector3, c: Color):
+	tool.set_color(c)
+	tool.add_vertex(p)
+
+func kite_soft_tri(a: Vector3,b: Vector3,c: Vector3,ink: Color,aa: float,ab: float,ac: float):
+	kite_tone_vertex(a,Color(ink,aa))
+	kite_tone_vertex(b,Color(ink,ab))
+	kite_tone_vertex(c,Color(ink,ac))
+
+
+# A feather is a tapered, slightly swept folded vane. The two facets share a
+# raised shaft; the narrow last section carries the pale light of its tip.
+func kite_feather(a: Vector3, b: Vector3, width: float, color: Color, tip: Color):
+	var axis := b-a
+	var across := Vector3(-axis.z,0,axis.x).normalized()*width
+	var m := a+axis*0.38
+	var l := m+across*0.82
+	var r := m-across
+	var spine := m+Vector3.UP*(width*0.48)
+	var t := a+axis*0.72
+	var tl := l.lerp(b,0.58)
+	var tr := r.lerp(b,0.58)
+	var ts := t+Vector3.UP*(width*0.18)
+	tri(a,l,spine,color.darkened(0.14))
+	tri(a,spine,r,color.lightened(0.12))
+	quad(l,tl,ts,spine,color)
+	quad(spine,ts,tr,r,color.lightened(0.25))
+	tri(tl,b,ts,tip.darkened(0.10))
+	tri(ts,b,tr,tip)
+
 func build_kite(node: Node3D):
+	kite_flight_glow=kite_glow(node,0.40,Color(1.0,0.56,0.12,0.61))
+	kite_flight_glow.position=Vector3(0,0.01,0.04)
 	begin()
-	blade(Vector3(0,0,-0.59),Vector3(0,0.09,0.41),0.20,tint,Vector3.UP)
-	orb(Vector3(0,0.08,0.26),Vector3(0.14,0.14,0.17),Color("cbffbb"))
-	blade(Vector3(0,0.1,0.36),Vector3(0,-0.04,0.56),0.069,Color("ffcf60"),Vector3.UP)
-	for side in [-1,1]:
-		orb(Vector3(0.079*side,0.116,0.384),Vector3.ONE*0.036,INK)
-		blade(Vector3(0,0,-0.24),Vector3(side*0.23,-0.11,-0.87),0.12,tint,Vector3.UP)
+	# A long amber keel rather than a green ball; cream forehead, pointed bill.
+	blade(Vector3(0,-0.005,-0.153),Vector3(0,0.014,0.113),0.044,Color("ee922c"),Vector3.UP)
+	orb(Vector3(0,0.014,0.041),Vector3(0.041,0.031,0.082),Color("ffb52f"))
+	orb(Vector3(0,0.030,0.079),Vector3(0.029,0.024,0.041),Color("ffe48a"))
+	blade(Vector3(0,0.027,0.085),Vector3(0,0.009,0.143),0.018,Color("fff5a6"),Vector3.UP)
+	for s: float in [-1.0,1.0]:
+		kite_feather(Vector3(0,0.004,-0.067),Vector3(s*0.057,0.015,-0.206),0.016,Color("4fae75"),Color("cee990"))
+		kite_feather(Vector3(s*0.014,0.015,-0.066),Vector3(s*0.024,0.025,-0.218),0.014,Color("95df89"),Color("fff3ae"))
+		kite_feather(Vector3(s*0.017,0.028,0.060),Vector3(s*0.079,0.040,-0.055),0.021,Color("ffcc50"),Color("ecf29e"))
 	finish(node)
-	for s in [-1.0,1.0]:
+	for s: float in [-1.0,1.0]:
+		# Shoulder and wrist are separate joints so distal primaries lag the stroke.
+		var elbow := Vector3(s*0.183,0.030,0.008)
 		begin()
-		blade(Vector3.ZERO,Vector3(s*0.86,0.22,0.02),0.20,Color("0be47f"))
+		tri(Vector3(s*0.022,0.003,0.046),elbow,Vector3(s*0.120,-0.004,-0.053),Color("a2dc85"))
+		for j in 4:
+			var u := j/3.0
+			kite_feather(Vector3(s*(0.04+u*0.10),0.014+u*0.012,0.032),
+				Vector3(s*(0.096+u*0.13),0.004+u*0.018,-0.071-u*0.011),
+				0.020-u*0.003,Color("62b879").lerp(Color("a6e68b"),u),Color("d9f49b"))
+		blade(Vector3(s*0.028,0.021,0.035),elbow,0.018,Color("d4ed90"),Vector3.UP)
+		var shoulder := finish(node)
+		wings.append(shoulder)
+		begin()
+		# A continuous luminous leading edge keeps the wrist connected even
+		# when seen exactly head-on at subpixel thickness.
+		blade(Vector3.ZERO,Vector3(s*0.105,0.037,-0.002),0.015,Color("c7ef93"),Vector3.UP)
+		blade(Vector3(s*0.096,0.035,-0.001),Vector3(s*0.207,0.065,-0.044),0.011,Color("fff3a7"),Vector3.UP)
 		for j in 5:
-			var tip := Vector3(s*(1.15-j*0.11),0.47-j*0.16,-0.15-j*0.09)
-			blade(Vector3(s*(0.32-0.032*j),0.07,0),tip,0.102,tint.lerp(ICE,j/8.0))
-		wings.append(finish(node))
+			var u := j/4.0
+			# Rear fingers sweep backwards more than the outer, brightest primary.
+			kite_feather(Vector3(s*(0.012+u*0.018),u*0.008,0.014-u*0.03),
+				Vector3(s*(0.205-u*0.098),0.063-u*0.075,-0.043-u*0.085),
+				0.017-u*0.002,Color("bbec89").lerp(Color("6fc781"),u),
+				Color("fff6b0").lerp(Color("cae99a"),u))
+		var wrist := finish(shoulder)
+		wrist.position = elbow
+		kite_wrists.append(wrist)
+
+# Persistent trail segments, plus five fixed draw batches for 3D breakup.
+# Every vertex and resource is constructed in _ready, never at launch/trigger.
+func build_kite_fx():
+	kite_history.resize(KITE_TRAIL_COUNT)
+	for j in KITE_TRAIL_COUNT:
+		var u := float(j)/KITE_TRAIL_COUNT
+		begin()
+		var c := Color("acd88a").lerp(Color("376354"),u)
+		for s: float in [-1.0,1.0]:
+			var w := 0.008*(1.0-0.7*u)
+			var off := s*0.013*(1.0-0.65*u)
+			quad(Vector3(off-w,0,0),Vector3(off+w,0,0),Vector3(off+w,0,1),Vector3(off-w,0,1),c)
+			quad(Vector3(off,-w,0),Vector3(off,w,0),Vector3(off,w,1),Vector3(off,-w,1),c.darkened(0.14))
+		kite_stream.append(finish(self))
+	add_child(kite_flare)
+	kite_fx_mat = material.duplicate() as StandardMaterial3D
+	begin()
+	for j in 14:
+		var dir := Vector3(cos(j*2.39996),sin(j*2.39996),0.36*sin(j*1.90)).normalized()
+		var s := float((j*7)%11)/11.0
+		blade(dir*(0.070+s*0.06),dir*(0.19+s*0.13)+Vector3(0.029,0,0),0.011+s*0.019,
+			Color("ff5324").lerp(Color("ffb05a"),s))
+	# Broken red curls frame the hot amber splinters at the instant of rupture.
+	for j in 9:
+		var a := TAU*j/9.0+0.095*sin(4.1*j)
+		var dir := Vector3(cos(a),sin(a),0.08*cos(2.5*j))
+		var tang := Vector3(-dir.y,dir.x,0)
+		var bent := dir*(0.18+0.037*cos(j))
+		tri(dir*0.095,bent+tang*0.013,bent-tang*0.045,Color("e92c20"))
+		tri(bent-tang*0.045,bent+tang*0.013,bent+tang*0.079-dir*0.031,Color("fd4231"))
+	kite_shatter=finish(kite_flare)
+	begin()
+	for j in 14:
+		var angle := TAU*(j+0.27*sin(j*7.21))/14.0
+		var dir := Vector3(cos(angle),sin(angle),0.055*cos(j))
+		var u := float((j*7)%13)/13.0
+		var axis := Vector3(-dir.y,dir.x,0)
+		var start := dir*0.045
+		var mid := dir*(0.45+0.27*u)
+		var end := dir*(0.64+0.65*u)
+		var side := axis*(0.036+0.072*u)
+		var tone := Color("7847d8").lerp(Color("c5a2ff"),u*0.81)
+		# Each fan has a translucent feathered perimeter, a denser spine and
+		# a fading end; all fans are one preallocated transparent draw batch.
+		for sign_id: float in [-1.0,1.0]:
+			var l := mid+side*sign_id
+			var far := end+side*1.45*sign_id
+			kite_soft_tri(start,l,mid,tone,0.78,0.00,0.62+0.18*u)
+			kite_soft_tri(mid,l,far,tone,0.62+0.18*u,0.0,0.0)
+			kite_soft_tri(mid,far,end,tone,0.62+0.18*u,0.0,0.06)
+	kite_lances=finish(kite_flare)
+	begin()
+	for j in 12:
+		var dir := Vector3(cos(j*2.39996+0.13),sin(j*2.39996+0.13),0.15*sin(j*1.8))
+		var s := float((j*5)%12)/12
+		var start := dir*(0.25+s*0.26)
+		var tangent := Vector3(-dir.y,dir.x,0)
+		var mid := start + tangent*(0.056+s*0.115) + dir*0.066
+		var tip := mid + tangent*(0.08+s*0.052) - dir*(0.035+s*0.052)
+		var tone := Color("166a42").lerp(Color("a6e982"),0.12+s*0.49)
+		quad(start,mid+dir*0.033,tip,mid-dir*0.025,tone)
+		tri(start,mid-dir*0.025,mid-tangent*0.032-dir*0.054,tone.darkened(0.17))
+	kite_fronds=finish(kite_flare)
+	begin()
+	orb(Vector3.ZERO,Vector3(0.104,0.084,0.087),Color("ffab4a"))
+	kite_ember_core=finish(kite_flare)
+	begin()
+	orb(Vector3.ZERO,Vector3(0.14,0.12,0.11),Color("ffd5ed"))
+	for j in 6:
+		var a := j*TAU/6.0+0.11*cos(j)
+		var dir := Vector3(cos(a),sin(a),0)
+		var axis := Vector3(-dir.y,dir.x,0)
+		var origin := Vector3(0,0,0.111)
+		tri(origin-axis*0.031,origin+dir*(0.115+0.068*cos(2.0*j)),origin+axis*0.031,Color("fffae7"))
+	orb(Vector3(0,0,0.106),Vector3(0.056,0.047,0.018),Color("ffffec"))
+	kite_pink_core=finish(kite_flare)
+	for part: MeshInstance3D in [kite_shatter,kite_lances,kite_fronds,kite_ember_core,kite_pink_core]:
+		part.material_override=kite_fx_mat
+
+	kite_ray_mat=kite_fx_mat.duplicate() as StandardMaterial3D
+	kite_ray_mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	kite_lances.material_override=kite_ray_mat
+	kite_core_glow=kite_glow(kite_flare,1.05,Color(1.0,0.32,0.59,0.73))
+	kite_glow_mat=kite_core_glow.material_override as ShaderMaterial
+
+func clear_kite():
+	kite_flare.hide()
+	for segment in kite_stream:
+		segment.hide()
+	kite_history_used = 0
+	kite_last_age = -1.0
+
+func pose_kite(pos: Vector3, velocity: Vector3, age: float, bank: float, full_fx: bool):
+	var bird := forms[R.KITE]
+	bird.show()
+	kite_flight_glow.visible=full_fx
+	bird.position=pos
+	var heading := velocity.normalized()
+	if heading.length_squared()<0.001:
+		heading=Vector3.BACK
+	var up := Vector3.UP if absf(heading.y)<0.97 else Vector3.FORWARD
+	bird.basis=Basis.looking_at(heading,up,true)*Basis(Vector3.BACK,clampf(bank,-0.82,0.82))
+	# A quick downbeat and more gradual upstroke. Only the two joints rotate.
+	var phase := TAU*2.85*age-1.40 # Begins on a downstroke; wings open on the close pass.
+	for i in 2:
+		var s := -1.0 if i==0 else 1.0
+		var swing := 0.18+0.51*sin(phase)+0.09*sin(2*phase+0.45)
+		wings[i].rotation=Vector3(0.045*cos(phase),-s*0.045*cos(phase),s*swing)
+		kite_wrists[i].rotation=Vector3(0,-s*(0.08+0.10*cos(phase-0.52)),s*(0.20*sin(phase-0.65)-0.045))
+	if not full_fx:
+		if kite_last_age>=0.0:
+			clear_kite()
+		return
+	# Sample at fixed elapsed-game-time intervals, not one dot per rendered frame.
+	var tail := pos-bird.basis.z*0.18
+	if kite_last_age<0.0 or age<kite_last_age or age-kite_last_age>0.34:
+		kite_history_used=0
+		kite_next_stamp=age
+		kite_prev_pos=tail
+		kite_last_age=age
+	while kite_next_stamp<=age+0.000001:
+		var w := clampf((kite_next_stamp-kite_last_age)/maxf(age-kite_last_age,0.000001),0,1)
+		for j in range(KITE_TRAIL_COUNT-1,0,-1):
+			kite_history[j]=kite_history[j-1]
+		kite_history[0]=kite_prev_pos.lerp(tail,w)
+		kite_next_stamp+=KITE_HISTORY_STEP
+		kite_history_used=mini(KITE_TRAIL_COUNT,kite_history_used+1)
+	var head := tail
+	for j in KITE_TRAIL_COUNT:
+		var segment := kite_stream[j]
+		if j>=kite_history_used:
+			segment.hide()
+			continue
+		var diff := kite_history[j]-head
+		var dist := diff.length()
+		segment.visible=dist>0.001
+		if segment.visible:
+			var dir := diff/dist
+			var vup := Vector3.UP if absf(dir.y)<0.97 else Vector3.FORWARD
+			var orient := Basis.looking_at(dir,vup,true)
+			orient.z*=dist
+			segment.transform=Transform3D(orient,head)
+		head=kite_history[j]
+	kite_prev_pos=tail
+	kite_last_age=age
+
+func kite_burst(pos: Vector3, age: float, full_fx: bool, brightness: float):
+	forms[R.KITE].hide()
+	if kite_last_age>=0.0:
+		clear_kite()
+	if age<0.0 or age>=0.220:
+		kite_flare.hide()
+		return
+	kite_flare.show()
+	kite_flare.position=pos
+	if pos.length_squared()>0.001 and absf(pos.normalized().y)<0.98:
+		kite_flare.basis=Basis.looking_at(-pos,Vector3.UP,true)
+	var cap := clampf(brightness,0.0,1.0)
+	if cap!=kite_fx_cap:
+		kite_fx_cap=cap
+		kite_fx_mat.albedo_color=Color(cap,cap,cap)
+		kite_ray_mat.albedo_color=Color(cap,cap,cap)
+		kite_glow_mat.set_shader_parameter("light_cap",cap)
+	kite_core_glow.visible=full_fx and age>=0.132
+	kite_core_glow.scale=Vector3.ONE*(0.25+1.32*smoothstep(0.132,0.215,age))
+	kite_shatter.visible=age<0.160
+	kite_shatter.scale=Vector3.ONE*(0.47+1.16*smoothstep(0.0,0.14,age))
+	kite_shatter.rotation.z=age*0.9
+	kite_lances.visible=age>=0.040
+	var beam_size := 0.14+0.86*smoothstep(0.039,0.166,age)
+	kite_lances.scale=Vector3.ONE*beam_size*(1.0 if full_fx else 0.61)
+	kite_fronds.visible=full_fx and age>=0.100
+	kite_fronds.scale=Vector3.ONE*(0.38+1.24*smoothstep(0.10,0.22,age))
+	kite_fronds.rotation.z=0.32*smoothstep(0.10,0.22,age)
+	kite_ember_core.visible=age<0.162
+	kite_ember_core.scale=Vector3.ONE*(0.37+0.91*smoothstep(0.015,0.083,age))
+	kite_pink_core.visible=age>=0.154
+	kite_pink_core.scale=Vector3.ONE*(0.72+0.62*smoothstep(0.154,0.215,age))
 
 func build_ray(node: Node3D):
 	begin()
@@ -230,6 +504,7 @@ func _ready():
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	build_walls()
+	build_kite_fx()
 	for k in R.TYPES.size():
 		var node := Node3D.new()
 		add_child(node)
@@ -260,6 +535,7 @@ func _ready():
 	clear()
 
 func clear():
+	clear_kite()
 	for node in forms:
 		node.hide()
 	for dot in trail:
@@ -275,12 +551,11 @@ func pose(k: int, pos: Vector3, t: float, age: float, side: float, route: int, t
 	node.scale = Vector3.ONE
 	match k:
 		R.KITE:
-			for i in 2:
-				wings[i].rotation.x = cos(age*18)*0.32
-				wings[i].rotation.z = (-1 if i==0 else 1)*sin(age*18)*0.62
-			var v := R.position(k,minf(1,t+0.02),side,route,travel)-R.position(k,maxf(0,t-0.02),side,route,travel)
-			node.rotation.y = clampf(atan2(v.x,v.z),-1.0,1.0)
-			node.rotation.z = side*(t-0.5)*0.63
+			# Backwards compatible direct callers; the lane supplies its precise
+			# velocity and bank to pose_kite when using the new KITE routes.
+			var v := R.position(k,t+0.002,side,route,travel)-R.position(k,maxf(0.0,t-0.002),side,route,travel)
+			pose_kite(pos,v,age,0.0,full_fx)
+			return
 		R.EMBER:
 			node.rotation.z = side*age*9
 		R.SHARD:
@@ -311,7 +586,7 @@ func pose(k: int, pos: Vector3, t: float, age: float, side: float, route: int, t
 		R.WAVE:
 			node.rotation.y = -side*0.18
 			node.scale.y = 0.27+0.55*t
-	if k in [R.KITE,R.EMBER,R.SHARD] and full_fx:
+	if k in [R.EMBER,R.SHARD] and full_fx:
 		for i in trail.size():
 			var lag := t-(i+1)*0.031
 			var dot: MeshInstance3D = trail[i]

@@ -166,6 +166,8 @@ static func group(row: Dictionary) -> String:
 		key += "/track3/%s/%s" % [row.motion,str(row.track_speed)]
 	if row.mode==1 and row.rules>=3:
 		key += "/micro3/%s/%s" % [str(row.micro_scale),str(row.micro_space)]
+	if row.mode==7 and row.has("flash_config"):
+		key += "/cfg"+str(row.flash_config)
 	if row.rules>=4:
 		var c: Dictionary = row.settings
 		key += "/4/"+str(c.pitch_limit)+"/"+str(row.get("aspect",0))

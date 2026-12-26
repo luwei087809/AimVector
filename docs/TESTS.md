@@ -1,6 +1,29 @@
-# AimVector v0.2.1-alpha 更名检查
+# AimVector v0.2.2-alpha 测试记录
 
-本地 Godot 4.8 下运行五套自动化测试，共 2061 项通过；Android 原签名覆盖安装与真机测试仍待验证。原版 v0.2.0-alpha 的测试报告附后。
+实际在已校验 SHA-512 的 Godot 4.7.2 stable Linux 无图形模式运行最终工程 `bash tools/test.sh`，全部 **2778 项断言通过，0 失败**。未将重复测试累加。
+
+| 套件 | 通过 |
+|---|---:|
+| 通用输入、设置、历史 | 434 |
+| Gridshot | 80 |
+| Workshop | 256 |
+| Studio | 884 |
+| v20 背闪回归 | 407 |
+| v21 资源包/3D 声音/实验室回归 | 276 |
+| KITE 专项 | 359 |
+| KITE 实验室 UI | 82 |
+
+- KITE 专项模拟 60、120、165 FPS 以及长帧，检查 8 种独立触发预设、非悬停路径、事件时间、投影、低刺激亮度、原角度及遮挡边界、部分/完整/躲避、池复用、资源包兼容以及其他八技能原版参数。最终投影前后为屏宽 3.89% → 11.09%（96° FOV）。
+- 实验室 UI 测试通过实际按钮/触摸事件，包括重播、随机重播或换组、慢放、逐帧、手动引爆时刻、日志、返回、未写配置或训练成绩。
+- Android SDK 36 的 `RefreshTest.java` 实际完成 7 项刷新率模式选择检查，0 失败。
+- 独立音频专项另外在 Godot 4.8 通过 25 项检查（未合计至上述 2778），包括循环、音量、位置、遮挡、原声源及已有资源包覆盖机制。
+- 主要受保护文件与上传基线逐字节一致：core/sensitivity.gd、swipes.gd、touches.gd、display_policy.gd、performance.gd、profile.gd；training/range.gd、grid.gd、hall.gd、flash_score.gd；platform/mobile/Refresh.java。其余技能的基准数值与回归覆盖保留。
+- 独立离屏几何、绿幕与残影渲染样本用于视觉核对；不是 Android 实机截图。模拟帧步长不能证明设备稳帧或音频延迟，真实设备全部待验。
+
+# v0.2.1-alpha 测试
+
+Godot 4.7.2 无图形模式，`bash tools/test.sh`：434 + 80 + 256 + 884 + 407（背闪）+ 227（本版专项 tests/v21.gd），共 2288 项，0 失败。
+v20 中暮潮与三连间隔的断言按新规则更新。桌面 Compatibility 虚拟显示截图检查了实验室、凝视遮罩与示例包模型（无音频设备）。未做真机测试。
 
 # AimBridge v0.2.0-alpha 测试报告
 

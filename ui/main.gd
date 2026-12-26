@@ -1,4 +1,4 @@
-extends "res://ui/flash_pages.gd"
+extends "res://ui/skill_pages.gd"
 
 func _ready():
 	Input.use_accumulated_input = false
@@ -36,7 +36,7 @@ func layout():
 
 func _draw():
 	zones.clear()
-	if page not in ["run","paused","lab"]:
+	if page not in ["run","paused","lab","skill_lab"]:
 		draw_rect(Rect2(Vector2.ZERO,size),BG)
 	draw_set_transform(offset,0,Vector2.ONE*ui_scale)
 	match page:
@@ -54,6 +54,8 @@ func _draw():
 		"setup": setup()
 		"flash_setup": flash_setup()
 		"flash_results": flash_results()
+		"skill_lab": skill_lab()
+		"packs": packs_page()
 		"grid_setup": grid_settings()
 		"measure": measurement()
 		"settings": settings()
@@ -74,6 +76,8 @@ func _process(delta):
 	frame_ms = delta*1000
 	if page=="playback":
 		advance_replay(delta)
+	if page=="skill_lab":
+		advance_lab(delta)
 	var active_panel: bool = page in ["run","lab"] and (p.debug or p.perf)
 	if active_panel:
 		monitor.frame(p.perf,Time.get_ticks_usec())
@@ -94,7 +98,7 @@ func _process(delta):
 	if page=="run" and (arena.flash>0 or countdown>0 or hud_clock>=1.0/60.0):
 		hud_clock = 0.0
 		queue_redraw()
-	if page=="lab" or swipes.active:
+	if page in ["lab","skill_lab"] or swipes.active:
 		queue_redraw()
 
 func cancel_touches():
@@ -105,6 +109,8 @@ func cancel_touches():
 	queue_redraw()
 
 func go(next: String):
+	if page=="skill_lab" and next!="skill_lab" and kite_focus:
+		kite_leave()
 	cancel_touches()
 	edit = ""
 	if next=="home" and ab.active:
@@ -116,8 +122,14 @@ func go(next: String):
 		arena.p = p
 	if arena.lane:
 		arena.lane.shade.hide()
-		arena.lane.audio.stop()
-		if next in ["home","result","setup"]:
+		if next=="paused":
+			arena.lane.sfx.pause(true)
+		elif next=="run" and page=="paused":
+			arena.lane.sfx.pause(false)
+		else:
+			arena.lane.sfx.stop_all()
+		arena.lane.sfx.muffle(0)
+		if next in ["home","result","setup","flash_setup","packs"]:
 			arena.stop_lane()
 	page = next
 	monitor.reset()
@@ -137,7 +149,9 @@ func go(next: String):
 		display_policy.apply(get_window(),p,true)
 		update_exclusions()
 	zones.clear()
-	arena.visible = page in ["run","paused","lab"]
+	if page=="skill_lab":
+		enter_lab()
+	arena.visible = page in ["run","paused","lab","skill_lab"]
 	if next == "history":
 		hist_page = 0
 	if next == "measure":
@@ -227,6 +241,8 @@ func back():
 		go(trend_back)
 	elif page=="flash_results":
 		go(flash_back)
+	elif page in ["skill_lab","packs"]:
+		go("flash_setup")
 	elif page in ["grid_setup","drills","presets","flash_setup"]:
 		go("setup")
 	elif page == "detail":
@@ -368,6 +384,8 @@ func change(key: String, value: float):
 
 func activate(id: String):
 	queue_redraw()
+	if skill_action(id):
+		return
 	match id:
 		"back","finish_graphics": back()
 		"continue_last":
@@ -635,7 +653,7 @@ func request_file(kind: String):
 	cancel_touches()
 	transfer = kind
 	var mode := DisplayServer.FILE_DIALOG_MODE_OPEN_FILE if kind=="import" else DisplayServer.FILE_DIALOG_MODE_SAVE_FILE
-	var name := "AimVector.csv" if kind=="csv" else "AimVector.json"
+	var name := "AimBridge.csv" if kind=="csv" else "AimBridge.json"
 	var filter := "*.csv;CSV;text/csv" if kind=="csv" else "*.json;JSON;application/json"
 	var error := DisplayServer.file_dialog_show("选择文件","","" if kind=="import" else name,false,mode,PackedStringArray([filter]),file_chosen)
 	if error!=OK:
@@ -646,6 +664,9 @@ func file_chosen(ok: bool,paths: PackedStringArray,_filter: int):
 	var kind := transfer
 	transfer = ""
 	if not ok or paths.is_empty() or kind=="":
+		return
+	if kind=="pack" or kind.begins_with("tune_"):
+		skill_file(kind,paths[0])
 		return
 	var file := FileAccess.open(paths[0],FileAccess.READ if kind=="import" else FileAccess.WRITE)
 	if not file:

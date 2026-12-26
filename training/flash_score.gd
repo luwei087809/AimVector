@@ -12,6 +12,7 @@ var reaction := -1.0
 var returned := -1.0
 var measured := false
 var hit_done := false
+var counted := true # false: kept per type, left out of the overall figures
 
 func blank() -> Dictionary:
 	return {attempts=0,avoided=0,partial=0,destroyed=0,turn=0.0,reaction=0.0,reactions=0,
@@ -34,9 +35,11 @@ func begin(k: int, at: float, forward: Vector3):
 	returned = -1
 	measured = false
 	hit_done = false
+	counted = k!=R.WAVE
 
 func add(key: String, amount: Variant):
-	total[key] += amount
+	if counted:
+		total[key] += amount
 	groups[kind][key] += amount
 
 func observe(at: float, forward: Vector3):

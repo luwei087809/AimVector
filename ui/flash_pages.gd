@@ -20,10 +20,16 @@ func flash_setup():
 		var c: Dictionary = Flash.TYPES[p.flash_type]
 		var s := Flash.timing(p.flash_type,p.flash_level,false)
 		txt(66,500,Flash.INSTRUCTIONS[p.flash_type],20,BLUE,true,half-100)
-		txt(66,553,"预计触发 %.2f 秒    /    基础恢复 %.2f 秒"%[s.y,c.blind],17,DIM)
+		if p.flash_type==Flash.KITE:
+			txt(66,535,"由模拟敌人控制引爆，可在飞行途中触发",16,DIM)
+			btn("sk_kite",Rect2(62,550,(half-100)*0.48,45),"KITE 独立预览",false,false,16)
+			if p.mode==7 and not ab.active:
+				btn("sk_front",Rect2(70+(half-100)*0.48,550,(half-100)*0.48,45),"正面快速训练",false,false,16)
+		else:
+			txt(66,553,"预计触发 %.2f 秒    /    基础恢复 %.2f 秒"%[s.y,c.blind],17,DIM)
 	else:
 		txt(66,500,["","随机九种来袭，单靶练习","双靶连续射击，随机来袭","每组三次连续来袭，间隔用于组间"][p.flash_mode],19,BLUE,true,half-100)
-		txt(66,553,"射击可摧毁巡游鳐与凝视，暮潮需侧向转身",17,DIM,false,half-95)
+		txt(66,553,"射击可摧毁巡游鳐与凝视，暮潮无法靠转身躲避",17,DIM,false,half-95)
 	box(Rect2(half+9,201,half-49,405),CARD)
 	var left := half+32
 	var w := half-103
@@ -36,6 +42,8 @@ func flash_setup():
 	txt(left,541,"声音提示",19,FG,true)
 	choice("cue",["关闭","开启"],int(p.flash_audio),left+179,513,w-179)
 	txt(42,653,"低亮度保护将亮幕限制在 20% 以内。亮度不改变判定。",18,DIM)
+	btn("sk_lab",Rect2(area.x-695,626,170,63),"技能实验室")
+	btn("sk_packs",Rect2(area.x-515,626,170,63),"资源包")
 	btn("setup",Rect2(area.x-335,626,295,63),"返回训练设置    →",true)
 
 func flash_results():
